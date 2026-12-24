@@ -1,0 +1,21 @@
+[package]
+name = "kashf"
+version = "0.1.0"
+edition = "2021"
+license = "GPL-3.0-or-later"
+
+[dependencies]
+rayon = "1"
+hayro = { version = "0.10.0", default-features = false, features = ["embed-fonts", "embed-cmaps"] }
+lopdf = { version = "0.48.0", default-features = false }
+mimalloc = { version = "3.7.3", default-features = false }
+
+[profile.release]
+opt-level = 3
+lto = true
+codegen-units = 1
+panic = "abort"
+strip = true
+
+[dev-dependencies]
+image = { version = "0.25.10", default-features = false, features = ["jpeg", "png"] }
