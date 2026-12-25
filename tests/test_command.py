@@ -105,8 +105,10 @@ def test_double_page_starts_from_the_right(tmp_path):
     both.paste(draw(SECOND), (0, 0))
     both.save(tmp_path / "a.pdf", resolution=150)
     check(tmp_path, run(tmp_path / "a.pdf"), lines=FIRST + SECOND)
-    said = (tmp_path / "a.txt").read_text()
-    assert said.index("القمر") < said.index("بيوتهم") < said.index("القهوة")
+    said = (tmp_path / "a.txt").read_text().split()
+    right, left = (set(" ".join(lines).split()) for lines in (FIRST, SECOND))
+    places = [[n for n, word in enumerate(said) if word in only] for only in (right - left, left - right)]
+    assert min(map(len, places)) > 20 and max(places[0]) < min(places[1])
 
 
 def test_dark_grainy_paper(tmp_path):
