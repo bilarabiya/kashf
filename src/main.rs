@@ -1,6 +1,8 @@
 use hayro::hayro_syntax::{LoadPdfError, Pdf};
+use kashf::messages::{arabic, reason};
 use kashf::paper::{self, Corner, Kind, Layer};
 use kashf::reader::Reader;
+use kashf::words;
 use kashf::words::{Row, Word};
 use rayon::prelude::*;
 use std::collections::{BTreeMap, HashSet};
@@ -28,6 +30,25 @@ Makes a scanned Arabic PDF searchable
   --version             show the version
   -h, --help            show this message";
 
+const ARABIC_HELP: &str = "الاستعمال: kashf [-o OUTPUT] [-p PAGES] [--plain] file
+
+يجعل ملف PDF العربي المصور قابلا للبحث والنسخ
+
+  file                  الملف المصور
+  -o, --output OUTPUT   اسم الملف الجديد
+  -p, --pages PAGES     مثل 3 أو 10-20 أو 1,4-6
+  --plain               احذف العلامة [؟] بعد الكلمات المشكوك فيها
+  --version             اعرض الإصدار
+  -h, --help            اعرض هذه المساعدة";
+
+fn help() -> &'static str {
+    if arabic() {
+        ARABIC_HELP
+    } else {
+        HELP
+    }
+}
+
 fn say(text: impl AsRef<str>) {
     eprintln!("kashf: {}", text.as_ref());
 }
@@ -35,6 +56,11 @@ fn say(text: impl AsRef<str>) {
 fn stop(text: impl AsRef<str>) -> ! {
     say(text);
     exit(1)
+}
+
+fn unwritten(place: &Path, error: &std::io::Error) -> ! {
+    let (place, why) = (place.display(), reason(error));
+    stop(words!("تعذرت الكتابة في {place}: {why}", "cannot write in {place}: {why}"))
 }
 
 struct Given {
@@ -63,11 +89,11 @@ fn given() -> Given {
             Some((a, b)) if a.starts_with("--") => (a.to_string(), Some(b.to_string().into())),
             _ => (name, None),
         };
-        let mut next = || inner.clone().or_else(|| all.next()).unwrap_or_else(|| stop(format!("{name} needs a value")));
+        let mut next = || inner.clone().or_else(|| all.next()).unwrap_or_else(|| stop(words!("ينقص ما بعد {name}", "{name} needs a value")));
         match name.as_str() {
             "--" if open => open = false,
             "-h" | "--help" if open => {
-                println!("{HELP}");
+                println!("{}", help());
                 exit(0)
             }
             "--version" if open => {
@@ -78,15 +104,15 @@ fn given() -> Given {
             "-o" | "--output" if open => output = Some(PathBuf::from(next())),
             "-p" | "--pages" if open => {
                 let text = next();
-                pages = Some(ranges(&text.to_string_lossy()).unwrap_or_else(|| stop("pages look like 3 or 10-20 or 1,4-6")));
+                pages = Some(ranges(&text.to_string_lossy()).unwrap_or_else(|| stop(words!("اكتب الصفحات مثل 3 أو 10-20 أو 1,4-6", "pages look like 3 or 10-20 or 1,4-6"))));
             }
-            _ if open && name.len() > 1 && name.starts_with('-') => stop(format!("there is no option {name}, see kashf --help")),
+            _ if open && name.len() > 1 && name.starts_with('-') => stop(words!("لا يوجد خيار اسمه {name}، انظر kashf --help", "there is no option {name}, see kashf --help")),
             _ if file.is_none() => file = Some(PathBuf::from(word)),
-            _ => stop("one file at a time, see kashf --help"),
+            _ => stop(words!("ملف واحد في كل مرة، انظر kashf --help", "one file at a time, see kashf --help")),
         }
     }
     let Some(file) = file else {
-        eprintln!("{HELP}");
+        eprintln!("{}", help());
         exit(2)
     };
     Given { file, output, pages, plain }
@@ -153,7 +179,11 @@ fn known(text: &str) -> Option<Option<Read>> {
 #[cfg(unix)]
 fn listen() {
     extern "C" fn end(_: i32) {
-        let text = "\nkashf: stopped, run the same command again to continue\n";
+        let text = if arabic() {
+            "\nkashf: توقفت، أعد الأمر نفسه لأكمل من هنا\n"
+        } else {
+            "\nkashf: stopped, run the same command again to continue\n"
+        };
         unsafe {
             write(2, text.as_ptr().cast(), text.len());
             _exit(130);
@@ -164,6 +194,7 @@ fn listen() {
         fn write(to: i32, text: *const std::ffi::c_void, size: usize) -> isize;
         fn _exit(code: i32) -> !;
     }
+    arabic();
     unsafe {
         signal(2, end);
     }
@@ -199,37 +230,43 @@ fn main() {
     let named = source.display();
     let target = given.output.clone().unwrap_or_else(|| source.with_extension("kashf.pdf"));
     if !target.extension().is_some_and(|e| e.eq_ignore_ascii_case("pdf")) {
-        stop("the new file must end in .pdf");
+        stop(words!("يجب أن ينتهي اسم الملف الجديد بـ ‎.pdf", "the new file must end in .pdf"));
     }
     let text = if given.output.is_some() { target.with_extension("txt") } else { source.with_extension("txt") };
     if !source.is_file() {
-        stop(format!("there is no file {named}"));
+        stop(words!("لا يوجد ملف اسمه {named}", "there is no file {named}"));
     }
     if fs::canonicalize(&target).is_ok_and(|t| fs::canonicalize(source).is_ok_and(|s| s == t)) {
-        stop("choose another name, the original is never changed");
+        stop(words!("اختر اسما آخر، فالأصل لا يتغير أبدا", "choose another name, the original is never changed"));
     }
     for place in [&target, &text] {
         if place.exists() {
-            stop(format!("{} is already there, move it or choose another name with -o", place.display()));
+            {
+                let place = place.display();
+                stop(words!("الملف {place} موجود من قبل، انقله أو اختر اسما آخر مع -o", "{place} is already there, move it or choose another name with -o"))
+            };
         }
     }
-    let bytes = fs::read(source).unwrap_or_else(|e| stop(format!("cannot read {named}: {e}")));
+    let bytes = fs::read(source).unwrap_or_else(|e| {
+        let why = reason(&e);
+        stop(words!("تعذرت قراءة {named}: {why}", "cannot read {named}: {why}"))
+    });
     let pdf = match Pdf::new(bytes.clone()) {
         Ok(pdf) => pdf,
-        Err(LoadPdfError::Decryption(_)) => stop(format!("{named} is locked with a password")),
-        Err(_) => stop(format!("{named} is not a whole PDF file")),
+        Err(LoadPdfError::Decryption(_)) => stop(words!("الملف {named} مقفل بكلمة سر", "{named} is locked with a password")),
+        Err(_) => stop(words!("الملف {named} ليس ملف PDF سليما", "{named} is not a whole PDF file")),
     };
     let pages = pdf.pages();
     let count = pages.len();
     let chosen: Vec<usize> = (0..count).filter(|n| given.pages.as_ref().is_none_or(|all| all.iter().any(|r| (r.0..=r.1).contains(&(n + 1))))).collect();
     if count == 0 {
-        stop(format!("{named} is not a whole PDF file"));
+        stop(words!("الملف {named} ليس ملف PDF سليما", "{named} is not a whole PDF file"));
     }
     if chosen.is_empty() {
-        stop(format!("no such pages, {named} has {count}"));
+        stop(words!("لا توجد هذه الصفحات، فعدد صفحات {named} هو {count}", "no such pages, {named} has {count}"));
     }
     let folder = store(source);
-    fs::create_dir_all(&folder).unwrap_or_else(|e| stop(format!("cannot write in {}: {e}", folder.display())));
+    fs::create_dir_all(&folder).unwrap_or_else(|e| unwritten(&folder, &e));
     listen();
     let (mut layers, mut typed, mut fresh, mut began) = (BTreeMap::new(), 0, 0, Instant::now());
     let reader = OnceLock::new();
@@ -246,7 +283,7 @@ fn main() {
                 Some(Read { scale, turn, hidden, rows })
             }
         };
-        replace(&place, kept(&made).as_bytes()).unwrap_or_else(|e| stop(format!("cannot write in {}: {e}", folder.display())));
+        replace(&place, kept(&made).as_bytes()).unwrap_or_else(|e| unwritten(&folder, &e));
         let new = made.is_some();
         (made, new)
     };
@@ -268,19 +305,21 @@ fn main() {
             fresh += new;
             let left = chosen.len() - done;
             let wait = began.elapsed().as_secs_f64() / fresh as f64 * left as f64;
-            say(format!("page {}, {left} left{}", group[group.len() - 1] + 1, if wait > 90.0 && fresh > 8 { format!(", about {:.0} minutes", wait / 60.0) } else { String::new() }));
+            let (page, minutes) = (group[group.len() - 1] + 1, (wait / 60.0).round());
+            let time = if wait > 90.0 && fresh > 8 { words!("، الوقت الباقي بالدقائق نحو {minutes}", ", about {minutes} minutes") } else { String::new() };
+            say(words!("الصفحة {page}، والباقي {left}{time}", "page {page}, {left} left{time}"));
         } else if fresh == 0 {
             began = Instant::now();
         }
     }
     if typed > 0 {
-        say(format!("pages that already have text and stay as they are: {typed}"));
+        say(words!("صفحات فيها نص من قبل وتبقى كما هي: {typed}", "pages that already have text and stay as they are: {typed}"));
     }
     if layers.is_empty() {
         let _ = fs::remove_dir_all(&folder);
-        stop("nothing to read, no new file was made");
+        stop(words!("لا شيء أقرؤه، فلم أصنع ملفا جديدا", "nothing to read, no new file was made"));
     }
-    let made = paper::write(bytes, &layers).unwrap_or_else(|e| stop(format!("cannot add the text to {named}: {e}")));
+    let made = paper::write(bytes, &layers).unwrap_or_else(|e| stop(words!("تعذرت إضافة النص إلى {named}: {e}", "cannot add the text to {named}: {e}")));
     let written: Vec<String> = layers
         .iter()
         .map(|(number, layer)| {
@@ -289,17 +328,20 @@ fn main() {
         })
         .collect();
     for (place, data) in [(&target, &made[..]), (&text, (written.join("\n\n") + "\n").as_bytes())] {
-        replace(place, data).unwrap_or_else(|e| stop(format!("cannot write {}: {e}", place.display())));
+        replace(place, data).unwrap_or_else(|e| unwritten(place, &e));
     }
-    say(format!("wrote {} and {}", target.display(), text.display()));
+    let (first, second) = (target.display(), text.display());
+    say(words!("كتبت {first} و {second}", "wrote {first} and {second}"));
     let share = |rows: &[Row]| rows.iter().flat_map(|r| &r.words).fold((0, 0), |s, w| (s.0 + 1, s.1 + w.doubt as usize));
     let (words, doubts) = layers.values().map(|l| share(&l.rows)).fold((0, 0), |a, b| (a.0 + b.0, a.1 + b.1));
     if words > 0 {
-        say(format!("{words} words, {doubts} doubtful{}", if given.plain { String::new() } else { format!(", each marked {DOUBT} in the text file") }));
+        let marked = if given.plain { String::new() } else { words!("، وبعد كل منها {DOUBT} في ملف النص", ", each marked {DOUBT} in the text file") };
+        say(words!("الكلمات {words}، والمشكوك فيها {doubts}{marked}", "{words} words, {doubts} doubtful{marked}"));
     }
     let poor: Vec<String> = layers.iter().filter(|(_, l)| matches!(share(&l.rows), (w, d) if w > 15 && d as f64 > 0.4 * w as f64)).map(|(n, _)| (n + 1).to_string()).collect();
     if !poor.is_empty() {
-        say(format!("mostly doubtful, perhaps handwriting or a poor picture: {}", poor.join(", ")));
+        let poor = poor.join(", ");
+        say(words!("صفحات أكثرها مشكوك فيه، ولعلها بخط اليد أو صورتها ضعيفة: {poor}", "mostly doubtful, perhaps handwriting or a poor picture: {poor}"));
     }
     let _ = fs::remove_dir_all(&folder);
 }

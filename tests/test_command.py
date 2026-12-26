@@ -10,6 +10,7 @@ import pypdfium2
 import pytest
 from PIL import Image, ImageDraw, ImageFilter, ImageFont
 
+os.environ["LC_ALL"] = "C"
 KASHF = Path(os.environ.get("KASHF", Path(__file__).resolve().parent.parent / "target/release/kashf"))
 FONT = next(p for p in ("/usr/share/fonts/noto/NotoNaskhArabic-Regular.ttf", "/usr/share/fonts/truetype/noto/NotoNaskhArabic-Regular.ttf") if Path(p).exists())
 FIRST = ["كان القمر منيرا في تلك الليلة", "وخرج الرجل من بيته يريد المدينة", "فلما وصل الى السوق وجد الناس", "يجتمعون حول شيخ كبير يحدثهم", "عن اخبار البلاد البعيدة وعن", "الملوك الذين حكموا فيها زمنا", "ثم سكت الشيخ ونظر الى السماء", "وقال هذا ما اعرفه من الخبر", "فانصرف الناس الى بيوتهم"]
@@ -211,6 +212,15 @@ def test_stopped_work_continues(tmp_path):
     done = run(tmp_path / "a.pdf")
     assert saved >= 1 and done.returncode == 0
     assert all(share(text(tmp_path / "a.kashf.pdf", n), [FIRST, SECOND][n % 2]) > 0.85 for n in range(10))
+
+
+def test_messages_follow_the_language_of_the_system(folder):
+    arabic = {"LC_ALL": "ar_EG.UTF-8"}
+    assert "لا يوجد ملف اسمه" in run(folder / "b.pdf", **arabic).stderr
+    assert "لا يوجد خيار اسمه --fast" in run(folder / "a.pdf", "--fast", **arabic).stderr
+    done = run(folder / "a.pdf", **arabic)
+    assert done.returncode == 0 and "كتبت" in done.stderr and "wrote" not in done.stderr
+    assert "موجود من قبل" in run(folder / "a.pdf", **arabic).stderr
 
 
 def test_version_names_the_program():
