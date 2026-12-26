@@ -7,6 +7,12 @@
 
 ### ابحث في الكتب العربية المصورة وانسخ منها
 
+<a href="https://github.com/bilarabiya/kashf/releases/latest"><picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/bilarabiya/.github/main/badges/kashf/version-dark.svg"><img alt="الإصدار" src="https://raw.githubusercontent.com/bilarabiya/.github/main/badges/kashf/version-light.svg"></picture></a>
+<a href="https://github.com/bilarabiya/kashf/actions/workflows/test.yml"><picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/bilarabiya/.github/main/badges/kashf/tests-dark.svg"><img alt="الاختبارات" src="https://raw.githubusercontent.com/bilarabiya/.github/main/badges/kashf/tests-light.svg"></picture></a>
+<a href="https://github.com/bilarabiya/kashf/blob/main/LICENSE"><picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/bilarabiya/.github/main/badges/kashf/license-dark.svg"><img alt="الرخصة" src="https://raw.githubusercontent.com/bilarabiya/.github/main/badges/kashf/license-light.svg"></picture></a>
+<a href="https://aur.archlinux.org/packages/kashf"><picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/bilarabiya/.github/main/badges/kashf/aur-dark.svg"><img alt="AUR" src="https://raw.githubusercontent.com/bilarabiya/.github/main/badges/kashf/aur-light.svg"></picture></a>
+<a href="https://bilarabiya.github.io/projects/kashf/"><picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/bilarabiya/.github/main/badges/kashf/page-dark.svg"><img alt="الشرح في الموقع" src="https://raw.githubusercontent.com/bilarabiya/.github/main/badges/kashf/page-light.svg"></picture></a>
+
 </div>
 
 <div dir="rtl">
